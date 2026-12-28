@@ -1,0 +1,35 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>全方位英語自修室</title>
+<style>body{background:#eff6fb;color:#143854;font:19px/1.6 "Times New Roman","DFKai-SB",serif;margin:0}main{max-width:450px;margin:16vh auto;background:white;border-radius:22px;padding:32px;box-shadow:0 10px 45px #2342}small{color:#156458;letter-spacing:.14em}h1{font-size:30px}</style></head>
+<body><main><small>TOEIC　/　DAILY PRACTICE</small><h1>全方位英語自修室</h1><p id="state">請使用「多益APP」資料夾內的專屬連結開啟，才能解鎖教材。</p></main>
+<script>
+(async()=>{
+ const status=document.getElementById('state');
+ const token=location.hash.slice(1);
+ if(!token)return;
+ try{
+ status.textContent='正在解鎖教材…';
+ const raw=Uint8Array.from(atob(token.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+ const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const open=async name=>{
+ const r=await fetch(name);if(!r.ok)throw Error('教材讀取失敗');
+ const bytes=new Uint8Array(await r.arrayBuffer());
+ return crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12),additionalData:new TextEncoder().encode(name)},key,bytes.slice(12))
+ };
+ const {html,files}=JSON.parse(new TextDecoder().decode(await open('book.bin')));
+ const sw=navigator.serviceWorker;
+ if(!sw)throw Error('需要支援離線服務的瀏覽器');
+ await sw.register('sw.js');await sw.ready;
+ if(!sw.controller)await new Promise((resolve,reject)=>{sw.addEventListener('controllerchange',resolve,{once:true});setTimeout(()=>reject(Error('重新整理後再試')),8000)});
+ sw.addEventListener('message',async e=>{
+ if(e.source!==sw.controller||!e.ports.length)return;
+ const port=e.ports[0];
+ try{const bytes=await open(files[e.data]);port.postMessage(bytes,[bytes])}catch{port.postMessage(null)}
+ });
+ const doc=new DOMParser().parseFromString(html,'text/html');
+ document.head.replaceChildren(...doc.head.children);
+ const scripts=[...doc.scripts];scripts.forEach(s=>s.remove());
+ document.body.replaceChildren(...doc.body.children);
+ for(const s of scripts){const node=document.createElement('script');node.textContent=s.textContent;document.body.append(node)}
+ }catch{status.textContent='無法解鎖。請用 Chrome 或 Edge 開啟完整專屬連結，並檢查網路後重新整理。'}
+})();
+</script></body></html>
